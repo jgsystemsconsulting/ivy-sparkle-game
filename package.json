@@ -1,0 +1,19 @@
+{
+  "name": "ivy-sparkle-game",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Ivy Sparkle vs. Goofy Zombies - kid-safe offline notebook-doodle browser game",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "vite build"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5",
+    "vite-plugin-singlefile": "^2.1.0",
+    "vitest": "^2.1.8"
+  }
+}
