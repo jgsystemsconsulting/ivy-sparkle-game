@@ -141,8 +141,23 @@ export interface WeaponSpec {
   readonly clipSize: number;
   readonly reloadDuration: number;
   readonly pellets: number;
+  readonly unlockRound: number;
   readonly pocketColor: string;
   readonly accentColor: string;
+}
+
+export const LEVEL_NAMES: Readonly<Record<number, string>> = {
+  1: 'Morning Meadow',
+  2: 'Bouncy Park',
+  3: 'Sunset Gate (Boss!)',
+  4: 'Peach Dusk',
+  5: 'Starlight Lane',
+  6: 'Lavender King (Boss!)',
+};
+
+export function levelNameForRound(round: number): string {
+  if (round in LEVEL_NAMES) return LEVEL_NAMES[round];
+  return round % 3 === 0 ? 'Rainbow Crown (Boss!)' : 'Rainbow Dawn';
 }
 
 export const WEAPON_ORDER: readonly WeaponId[] = [
@@ -172,6 +187,7 @@ export const WEAPONS: Readonly<Record<WeaponId, WeaponSpec>> = {
     clipSize: 0,
     reloadDuration: 0,
     pellets: 0,
+    unlockRound: 1,
     pocketColor: '#ffd6e7',
     accentColor: '#9d7fe8',
   },
@@ -191,6 +207,7 @@ export const WEAPONS: Readonly<Record<WeaponId, WeaponSpec>> = {
     clipSize: 0,
     reloadDuration: 0,
     pellets: 0,
+    unlockRound: 1,
     pocketColor: '#d9f0ff',
     accentColor: '#48a9e6',
   },
@@ -210,6 +227,7 @@ export const WEAPONS: Readonly<Record<WeaponId, WeaponSpec>> = {
     clipSize: 0,
     reloadDuration: 0,
     pellets: 0,
+    unlockRound: 2,
     pocketColor: '#fff0bf',
     accentColor: '#f5a623',
   },
@@ -229,6 +247,7 @@ export const WEAPONS: Readonly<Record<WeaponId, WeaponSpec>> = {
     clipSize: 8,
     reloadDuration: 0.8,
     pellets: 1,
+    unlockRound: 3,
     pocketColor: '#e2f9d6',
     accentColor: '#56c271',
   },
@@ -248,6 +267,7 @@ export const WEAPONS: Readonly<Record<WeaponId, WeaponSpec>> = {
     clipSize: 10,
     reloadDuration: 1.1,
     pellets: 1,
+    unlockRound: 4,
     pocketColor: '#ede0ff',
     accentColor: '#8d5cf6',
   },
@@ -267,6 +287,7 @@ export const WEAPONS: Readonly<Record<WeaponId, WeaponSpec>> = {
     clipSize: 5,
     reloadDuration: 0.95,
     pellets: 5,
+    unlockRound: 5,
     pocketColor: '#ffe3ec',
     accentColor: '#e64980',
   },
@@ -286,6 +307,7 @@ export const WEAPONS: Readonly<Record<WeaponId, WeaponSpec>> = {
     clipSize: 0,
     reloadDuration: 0,
     pellets: 1,
+    unlockRound: 6,
     pocketColor: '#fff4d6',
     accentColor: '#fab005',
   },
@@ -655,6 +677,8 @@ export interface GameState {
   mode: GameMode;
   time: number;
   round: number;
+  weaponTier: number;
+  lastUnlockedWeapon: WeaponId | null;
   points: number;
   roundStartPoints: number;
   bestPoints: number;

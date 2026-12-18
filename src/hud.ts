@@ -1,6 +1,7 @@
 import {
   ACCESSORY_OPTIONS,
   DRESS_OPTIONS,
+  levelNameForRound,
   PATTERN_OPTIONS,
   PET_OPTIONS,
   PLAYER_CFG,
@@ -13,6 +14,7 @@ import {
   type VoiceClipId,
   type WeaponId,
 } from './types.ts';
+import { isWeaponUnlocked, weaponUnlockedOnRound } from './logic.ts';
 import type { VoiceBank } from './voice.ts';
 
 export interface HudCallbacks {
@@ -225,6 +227,7 @@ export class GameHud {
         border-top: 1.5px dashed rgba(47, 41, 61, 0.35);
       }
       .pocket-btn.active { transform: translateY(-4px) scale(1.04); box-shadow: 0 4px 0 #2f293d; }
+      .pocket-btn.locked { opacity: 0.45; filter: grayscale(0.75); cursor: not-allowed; }
       .pocket-key { font-size: clamp(7.5px, 0.72vw, 9.5px); opacity: 0.72; line-height: 1; }
       .pocket-label {
         font-size: clamp(8.5px, 0.92vw, 12px); line-height: 1.1; white-space: nowrap;
@@ -487,7 +490,7 @@ export class GameHud {
     titleCard.className = 'overlay-card';
     titleCard.innerHTML = `
       <h1 class="overlay-title">Ivy Sparkle vs. Goofy Zombies</h1>
-      <p class="overlay-sub">7 pocket weapons, 4 sparkle powers, goofy bosses, dress-up &amp; voice clips!</p>
+      <p class="overlay-sub">Unlock stronger weapons each round, fight goofy bosses, power up your pet &amp; collect stickers!</p>
       <div class="controls-grid">
         <span class="ctrl-pill">A/D Move</span>
         <span class="ctrl-pill">W Jump</span>
@@ -830,14 +833,16 @@ export class GameHud {
       const a = p.ammo[id];
       return `${a.ammo}:${a.reloadTimer > 0 ? Math.ceil(a.reloadTimer * 10) : 0}`;
     }).join(',');
+    const nextUnlock = weaponUnlockedOnRound(state.round + 1);
+    const unlockMsg = nextUnlock ? ` · Next: UNLOCK ${WEAPONS[nextUnlock].label} [${WEAPONS[nextUnlock].key}]!` : '';
     const clearSub =
-      p.hp < p.maxHp
-        ? '+1 Bonus Heart! Click or press Enter for next round...'
-        : 'Full hearts! Click or press Enter for next round...';
+      (p.hp < p.maxHp
+        ? '+1 Bonus Heart!'
+        : 'Full hearts!') + unlockMsg + ' Click or Enter...';
     const toastId = state.stickerToast?.id ?? '';
 
     const key = [
-      state.mode, hearts, state.points, state.round, remain, state.bestPoints, state.bestRound,
+      state.mode, hearts, state.points, state.round, state.weaponTier, remain, state.bestPoints, state.bestRound,
       p.activeWeapon, blastCd, shieldCd, starCd, dashCd, p.bubbleShieldTimer > 0 ? 1 : 0,
       charge, buffsKey, muted ? 1 : 0, musicOn ? 1 : 0, ammoKey, clearSub, this.openModal,
       state.unlockedStickers.length, toastId,
@@ -847,8 +852,8 @@ export class GameHud {
 
     this.heartsEl.textContent = '♥'.repeat(Math.max(0, hearts)) + '♡'.repeat(Math.max(0, maxHearts - hearts));
     this.heartsEl.style.color = '#e64980';
-    this.pointsEl.textContent = `Points: ${state.points}`;
-    this.roundEl.textContent = `Round ${state.round}`;
+    this.pointsEl.textContent = state.weaponTier > 1 ? `Points: ${state.points} ★${state.weaponTier}` : `Points: ${state.points}`;
+    this.roundEl.textContent = `R${state.round} ${levelNameForRound(state.round)}`;
     this.remainEl.textContent = state.mode === 'playing' ? `(${remain} left)` : '';
     this.bestEl.textContent = `Best: ${state.bestPoints} (R${state.bestRound})`;
     this.stickersBtn.textContent = `Stickers ${state.unlockedStickers.length}/${STICKER_DEFS.length}`;
@@ -873,15 +878,20 @@ export class GameHud {
     const buffs: string[] = [];
     if (p.magnetTimer > 0) buffs.push(`Magnet ${Math.ceil(p.magnetTimer)}s`);
     if (p.turboTimer > 0) buffs.push(`Turbo ${Math.ceil(p.turboTimer)}s`);
-    if (p.megaHammerTimer > 0) buffs.push(`Mega Hammer ${Math.ceil(p.megaHammerTimer)}s`);
+    if (p.megaHammerTimer > 0) buffs.push(`Mega Power ${Math.ceil(p.megaHammerTimer)}s`);
     if (p.superPetTimer > 0) buffs.push(`Super Pet ${Math.ceil(p.superPetTimer)}s`);
     this.buffsRowEl.innerHTML = buffs.map((b) => `<span class="buff-pill">${b}</span>`).join('');
 
     for (const id of WEAPON_ORDER) {
       const entry = this.pocketButtons.get(id)!;
       const spec = WEAPONS[id];
-      entry.btn.classList.toggle('active', p.activeWeapon === id);
-      if (spec.kind === 'ranged') {
+      const unlocked = isWeaponUnlocked(state.round, id);
+      entry.btn.disabled = !unlocked;
+      entry.btn.classList.toggle('locked', !unlocked);
+      entry.btn.classList.toggle('active', unlocked && p.activeWeapon === id);
+      if (!unlocked) {
+        entry.ammoEl.textContent = `🔒 R${spec.unlockRound}`;
+      } else if (spec.kind === 'ranged') {
         const a = p.ammo[id];
         entry.ammoEl.textContent = a.reloadTimer > 0 ? 'Reload...' : `${a.ammo}/${spec.clipSize}`;
       } else if (spec.kind === 'boomerang') {

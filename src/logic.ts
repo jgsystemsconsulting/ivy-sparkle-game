@@ -134,6 +134,17 @@ function createStickerTracker(): StickerTracker {
   };
 }
 
+export function isWeaponUnlocked(round: number, weapon: WeaponId): boolean {
+  return round >= WEAPONS[weapon].unlockRound;
+}
+
+export function weaponUnlockedOnRound(round: number): WeaponId | null {
+  for (const id of WEAPON_ORDER) {
+    if (WEAPONS[id].unlockRound === round && round > 1) return id;
+  }
+  return null;
+}
+
 export function createInitialState(
   bestPoints = 0,
   bestRound = 1,
@@ -143,6 +154,8 @@ export function createInitialState(
     mode: 'title',
     time: 0,
     round: 1,
+    weaponTier: 1,
+    lastUnlockedWeapon: null,
     points: 0,
     roundStartPoints: 0,
     bestPoints: sanitizeStat(bestPoints, 0),
@@ -216,6 +229,25 @@ function setupRound(state: GameState, round: number, rng: RngFn, resetPlayerHp: 
   state.bestRound = Math.max(state.bestRound, state.round);
   if (state.round >= 5) unlockSticker(state, 'round_five');
   state.stickerTracker.tookDamageThisRound = false;
+  state.lastUnlockedWeapon = weaponUnlockedOnRound(state.round);
+  if (!isWeaponUnlocked(state.round, state.player.activeWeapon)) {
+    state.player.activeWeapon = 'axe';
+  }
+  // Auto-equip newly unlocked weapon on entering that round so Ivy tries it right away!
+  if (state.lastUnlockedWeapon) {
+    state.player.activeWeapon = state.lastUnlockedWeapon;
+    state.player.pocketFlashTimer = 0.7;
+    state.player.pocketFlashWeapon = state.lastUnlockedWeapon;
+    spawnCallout(
+      state,
+      `NEW: ${WEAPONS[state.lastUnlockedWeapon].label.toUpperCase()}!`,
+      ARENA.width * 0.5,
+      ARENA.groundY - 134,
+      '#e64980',
+      'speech',
+      1.6,
+    );
+  }
   state.spawnQueue = buildSpawnQueue(state.round, rng);
   state.spawnTimer = 0.25;
   state.skyDropTimer = BUBBLE_CFG.skyDropMinInterval + rng() * 3.0;
@@ -258,6 +290,8 @@ function setupRound(state: GameState, round: number, rng: RngFn, resetPlayerHp: 
 export function startGame(state: GameState, rng: RngFn = Math.random): void {
   state.points = 0;
   state.roundStartPoints = 0;
+  state.weaponTier = 1;
+  state.lastUnlockedWeapon = null;
   state.particles = [];
   state.callouts = [];
   state.events = [];
@@ -289,6 +323,7 @@ export function togglePause(state: GameState): void {
 }
 
 export function selectWeapon(state: GameState, weapon: WeaponId): void {
+  if (!isWeaponUnlocked(state.round, weapon)) return;
   if (state.player.activeWeapon === weapon) return;
   state.player.activeWeapon = weapon;
   state.player.pocketFlashTimer = 0.45;
@@ -301,9 +336,11 @@ export function selectWeapon(state: GameState, weapon: WeaponId): void {
 }
 
 function cycleActiveWeapon(state: GameState, delta: 1 | -1): void {
-  const idx = WEAPON_ORDER.indexOf(state.player.activeWeapon);
-  const nextIdx = (idx + delta + WEAPON_ORDER.length) % WEAPON_ORDER.length;
-  selectWeapon(state, WEAPON_ORDER[nextIdx]);
+  const unlocked = WEAPON_ORDER.filter((id) => isWeaponUnlocked(state.round, id));
+  if (unlocked.length <= 1) return;
+  const idx = Math.max(0, unlocked.indexOf(state.player.activeWeapon));
+  const nextIdx = (idx + delta + unlocked.length) % unlocked.length;
+  selectWeapon(state, unlocked[nextIdx]);
 }
 
 function spawnCallout(
@@ -479,6 +516,9 @@ function addSparkleCharge(state: GameState, amount: number): void {
 
 export function spawnZombie(state: GameState, variant: ZombieVariant, side: -1 | 1, rng: RngFn = Math.random): ZombieState {
   const spec = ZOMBIE_VARIANTS[variant];
+  // Gently scale zombie HP as rounds advance (capped so rounds stay fun & punchy)
+  const hpMult = 1 + Math.min(0.8, Math.max(0, state.round - 1) * 0.08);
+  const scaledHp = Math.round(spec.hp * hpMult);
   const zombie: ZombieState = {
     id: nextEntityId(state),
     variant,
@@ -488,8 +528,8 @@ export function spawnZombie(state: GameState, variant: ZombieVariant, side: -1 |
     vy: 0,
     facing: side < 0 ? 1 : -1,
     onGround: true,
-    hp: spec.hp,
-    maxHp: spec.hp,
+    hp: scaledHp,
+    maxHp: scaledHp,
     aiState: 'walk',
     stateTimer: 0,
     hitFlashTimer: 0,
@@ -533,6 +573,10 @@ function defeatZombie(state: GameState, index: number, knockDir: 1 | -1, rng: Rn
   if (z.variant === 'boss') {
     state.hitstopTimer = Math.max(state.hitstopTimer, 0.06);
     state.screenShake = Math.max(state.screenShake, 11);
+    if (state.weaponTier < 5) {
+      state.weaponTier += 1;
+      spawnCallout(state, `TIER ★${state.weaponTier}!`, state.player.x, state.player.y - 142, '#f08c00', 'speech', 1.3);
+    }
     spawnPickup(state, 'health', z.x - 30, rng);
     const kind = POWERUP_KINDS[Math.floor(rng() * POWERUP_KINDS.length)];
     spawnPickup(state, kind, z.x + 30, rng);
@@ -544,9 +588,11 @@ function defeatZombie(state: GameState, index: number, knockDir: 1 | -1, rng: Rn
     : state.player.hp <= BUBBLE_CFG.lowHpThreshold
       ? BUBBLE_CFG.lowHpDropChance
       : BUBBLE_CFG.baseDropChance;
+  // Special items drop more frequently in tougher later rounds!
+  const powerupChance = Math.min(0.32, BUBBLE_CFG.powerupDropChance + Math.max(0, state.round - 1) * 0.03);
   if (rng() < healthChance) {
     spawnPickup(state, 'health', z.x, rng);
-  } else if (rng() < BUBBLE_CFG.powerupDropChance) {
+  } else if (rng() < powerupChance) {
     const kind = POWERUP_KINDS[Math.floor(rng() * POWERUP_KINDS.length)];
     spawnPickup(state, kind, z.x, rng);
   }
@@ -622,8 +668,12 @@ function triggerAttack(state: GameState, rng: RngFn): void {
   if (p.attackCooldown > 0) return;
   recordWeaponUsed(state, p.activeWeapon);
 
+  const tierMult = 1 + (state.weaponTier - 1) * 0.15;
+  const megaMult = p.megaHammerTimer > 0 ? 1.8 : 1;
+  const cdMult = p.turboTimer > 0 ? 0.78 : 1;
+
   if (spec.kind === 'melee') {
-    p.attackCooldown = spec.cooldown;
+    p.attackCooldown = spec.cooldown * cdMult;
     p.swingTimer = spec.swingDuration;
     p.swingWeapon = spec.id;
     p.swingHitIds = [];
@@ -635,7 +685,7 @@ function triggerAttack(state: GameState, rng: RngFn): void {
   if (spec.kind === 'boomerang') {
     const alreadyOut = state.projectiles.some((pr) => pr.weapon === 'boomerang');
     if (alreadyOut) return;
-    p.attackCooldown = spec.cooldown;
+    p.attackCooldown = spec.cooldown * cdMult;
     p.swingTimer = spec.swingDuration;
     p.swingWeapon = 'boomerang';
     state.projectiles.push({
@@ -645,8 +695,8 @@ function triggerAttack(state: GameState, rng: RngFn): void {
       y: p.y - 56,
       vx: p.facing * spec.projectileSpeed,
       vy: 0,
-      damage: spec.damage,
-      knockback: spec.knockback,
+      damage: Math.round(spec.damage * tierMult * megaMult),
+      knockback: spec.knockback * (p.megaHammerTimer > 0 ? 1.3 : 1),
       stun: spec.stun,
       pierceLeft: spec.pierce,
       distanceLeft: spec.range,
@@ -668,7 +718,7 @@ function triggerAttack(state: GameState, rng: RngFn): void {
   }
 
   ammoState.ammo -= 1;
-  p.attackCooldown = spec.cooldown;
+  p.attackCooldown = spec.cooldown * cdMult;
   p.swingTimer = spec.swingDuration;
   p.swingWeapon = spec.id;
   const spawnX = p.x + p.facing * 38;
@@ -684,7 +734,7 @@ function triggerAttack(state: GameState, rng: RngFn): void {
         y: spawnY,
         vx: p.facing * (spec.projectileSpeed + (i % 2 === 0 ? 45 : -25)),
         vy: spread,
-        damage: spec.damage,
+        damage: Math.round(spec.damage * tierMult * megaMult),
         knockback: spec.knockback,
         stun: spec.stun,
         pierceLeft: 1,
@@ -703,7 +753,7 @@ function triggerAttack(state: GameState, rng: RngFn): void {
       y: spawnY,
       vx: p.facing * spec.projectileSpeed,
       vy: 0,
-      damage: spec.damage,
+      damage: Math.round(spec.damage * tierMult * megaMult),
       knockback: spec.knockback,
       stun: spec.stun,
       pierceLeft: spec.pierce,
@@ -729,10 +779,12 @@ function evaluateMeleeHits(state: GameState, rng: RngFn): void {
   const spec = WEAPONS[p.swingWeapon];
   if (spec.kind !== 'melee' || p.swingTimer <= 0) return;
 
-  const isMegaHammer = spec.id === 'hammer' && p.megaHammerTimer > 0;
-  const range = isMegaHammer ? spec.range + 42 : spec.range;
-  const damage = isMegaHammer ? Math.round(spec.damage * 1.8) : spec.damage;
-  const knockback = isMegaHammer ? 520 : spec.knockback;
+  const tierMult = 1 + (state.weaponTier - 1) * 0.15;
+  const isMega = p.megaHammerTimer > 0;
+  const isMegaHammer = spec.id === 'hammer' && isMega;
+  const range = isMega ? spec.range + 34 : spec.range;
+  const damage = Math.round(spec.damage * tierMult * (isMega ? 1.8 : 1));
+  const knockback = isMegaHammer ? 520 : isMega ? spec.knockback * 1.4 : spec.knockback;
 
   const targets = [...state.zombies];
   let hitCount = 0;
@@ -1172,9 +1224,11 @@ function collectBubble(state: GameState, index: number, rng: RngFn): void {
   const p = state.player;
   const b = state.bubbles[index];
   if (b.kind === 'health') {
-    const healed = Math.min(PLAYER_CFG.maxHp - p.hp, BUBBLE_CFG.healAmount);
-    p.hp = Math.min(PLAYER_CFG.maxHp, p.hp + BUBBLE_CFG.healAmount);
-    spawnCallout(state, healed > 0 ? '+1 ♥' : 'Sparkle!', b.x, b.y - 24, '#e64980', 'pop', 0.75);
+    const healAmt = state.round >= 5 ? BUBBLE_CFG.healAmount * 2 : BUBBLE_CFG.healAmount;
+    const healed = Math.min(PLAYER_CFG.maxHp - p.hp, healAmt);
+    p.hp = Math.min(PLAYER_CFG.maxHp, p.hp + healAmt);
+    const label = healed >= 40 ? '+2 ♥' : healed > 0 ? '+1 ♥' : 'Sparkle!';
+    spawnCallout(state, label, b.x, b.y - 24, '#e64980', 'pop', 0.75);
   } else if (b.kind === 'magnet') {
     p.magnetTimer = BUBBLE_CFG.magnetDuration;
     spawnCallout(state, 'MAGNET!', b.x, b.y - 24, '#1098ad', 'pop', 0.85);
@@ -1183,7 +1237,7 @@ function collectBubble(state: GameState, index: number, rng: RngFn): void {
     spawnCallout(state, 'TURBO!', b.x, b.y - 24, '#f08c00', 'pop', 0.85);
   } else if (b.kind === 'mega') {
     p.megaHammerTimer = BUBBLE_CFG.megaDuration;
-    spawnCallout(state, 'MEGA HAMMER!', b.x, b.y - 24, '#8d5cf6', 'pop', 0.9);
+    spawnCallout(state, 'MEGA POWER!', b.x, b.y - 24, '#8d5cf6', 'pop', 0.9);
   } else if (b.kind === 'pet_super') {
     p.superPetTimer = BUBBLE_CFG.superPetDuration;
     state.pet.attackCooldown = 0;
@@ -1229,12 +1283,12 @@ function updateBubbles(state: GameState, dt: number, rng: RngFn): void {
       b.age += dt;
       b.bobPhase += dt * 3.6;
 
-      if (p.magnetTimer > 0 && b.kind === 'health') {
+      if (p.magnetTimer > 0) {
         const dx = p.x - b.x;
         const dy = pCenterY - b.baseY;
         const dist = Math.hypot(dx, dy);
         if (dist > 4) {
-          b.x += (dx / dist) * Math.min(dist, 420 * dt);
+          b.x += (dx / dist) * Math.min(dist, 440 * dt);
         }
       }
 

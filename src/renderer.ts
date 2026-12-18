@@ -115,7 +115,7 @@ export class GameRenderer {
         this.drawZombie(ctx, zombie, state.time);
       }
       this.drawPet(ctx, state.pet, outfit.pet, state.time, state.player.superPetTimer > 0);
-      this.drawPlayer(ctx, state.player, state.time, state.zombies, outfit, true);
+      this.drawPlayer(ctx, state.player, state.time, state.zombies, outfit, true, state.round);
     }
 
     for (const hat of state.flyingHats) {
@@ -388,7 +388,7 @@ export class GameRenderer {
       time,
       false,
     );
-    this.drawPlayer(ctx, demoIvy, time, [], outfit, false);
+    this.drawPlayer(ctx, demoIvy, time, [], outfit, false, 6);
     this.drawCallout(ctx, {
       id: 999,
       text: 'haaa yaa!',
@@ -409,6 +409,7 @@ export class GameRenderer {
     zombies: readonly ZombieState[],
     outfit: OutfitConfig,
     showNameTag: boolean,
+    round: number,
   ): void {
     const blink = p.invulnTimer > 0 && Math.floor(p.invulnTimer * 16) % 2 === 0;
     const bounce = p.onGround ? Math.abs(Math.sin(p.walkPhase)) * 5 : 0;
@@ -508,8 +509,9 @@ export class GameRenderer {
         ctx.translate(-(pk.x + pk.w * 0.5), -(pk.y + pk.h * 0.5));
       }
 
-      // Tiny weapon handle peeking out when stowed inside pocket!
-      if (!isSelected) {
+      // Tiny weapon handle peeking out when unlocked and stowed inside pocket!
+      const unlocked = round >= spec.unlockRound;
+      if (!isSelected && unlocked) {
         ctx.fillStyle = spec.accentColor;
         ctx.strokeStyle = INK;
         ctx.lineWidth = 1.2;
@@ -517,7 +519,7 @@ export class GameRenderer {
         ctx.strokeRect(pk.x + pk.w * 0.5 - 2, pk.y - 4, 4, 6);
       }
 
-      ctx.fillStyle = spec.pocketColor;
+      ctx.fillStyle = unlocked ? spec.pocketColor : '#e9ecef';
       ctx.strokeStyle = isSelected ? spec.accentColor : INK;
       ctx.lineWidth = isSelected ? 2.6 : 1.6;
       ctx.beginPath();
