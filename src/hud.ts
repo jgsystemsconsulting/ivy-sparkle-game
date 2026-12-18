@@ -204,7 +204,7 @@ export class GameHud {
         padding: 2px 7px; font-size: clamp(9px, 0.95vw, 12px); font-weight: 900;
       }
       .pockets-bar {
-        position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%);
+        position: absolute; bottom: 2%; left: 50%; transform: translateX(-50%);
         display: flex; gap: clamp(3px, 0.55vw, 8px);
         padding: 4px 7px;
         background: rgba(243, 217, 250, 0.9);
@@ -295,25 +295,25 @@ export class GameHud {
       }
       .sticker-toast.visible { display: flex; }
       .touch-pad {
-        position: absolute; bottom: clamp(68px, 12vh, 96px);
-        display: flex; gap: 10px; pointer-events: auto; z-index: 4;
+        position: absolute; bottom: 2%; height: 13.2%;
+        display: flex; align-items: center; gap: 10px; pointer-events: auto; z-index: 4;
       }
-      .touch-pad.left { left: 12px; }
-      .touch-pad.right { right: 12px; }
+      .touch-pad.left { left: 1.5%; }
+      .touch-pad.right { right: 1.5%; }
       .touch-btn {
-        width: clamp(54px, 8.2vw, 76px); height: clamp(54px, 8.2vw, 76px);
-        border-radius: 50%; border: 3.5px solid #2f293d;
-        background: rgba(255, 253, 246, 0.88);
-        box-shadow: 0 4px 0 rgba(47, 41, 61, 0.45);
+        height: 100%; aspect-ratio: 1 / 1;
+        border-radius: 50%; border: 3px solid #2f293d;
+        background: rgba(255, 253, 246, 0.92);
+        box-shadow: 0 3px 0 rgba(47, 41, 61, 0.5);
         font-family: inherit; font-weight: 900;
-        font-size: clamp(13px, 1.8vw, 18px); color: #2f293d;
+        font-size: clamp(11px, 1.5vw, 18px); color: #2f293d;
         display: flex; align-items: center; justify-content: center;
         touch-action: none; cursor: pointer; padding: 0;
       }
-      .touch-btn.arrow { font-size: clamp(20px, 2.8vw, 28px); background: rgba(243, 240, 255, 0.9); }
-      .touch-btn.jump { background: rgba(208, 235, 255, 0.92); }
-      .touch-btn.attack { background: rgba(255, 214, 231, 0.94); }
-      .touch-btn.pressed { transform: translateY(3px) scale(0.96); box-shadow: 0 1px 0 rgba(47, 41, 61, 0.45); }
+      .touch-btn.arrow { font-size: clamp(16px, 2.4vw, 28px); background: rgba(243, 240, 255, 0.94); }
+      .touch-btn.jump { background: rgba(208, 235, 255, 0.95); }
+      .touch-btn.attack { background: rgba(255, 214, 231, 0.96); }
+      .touch-btn.pressed { transform: translateY(3px) scale(0.95); box-shadow: 0 1px 0 rgba(47, 41, 61, 0.5); }
       .banner-clear {
         background: rgba(255, 249, 219, 0.96); border: 4px solid #2f293d; border-radius: 22px;
         padding: 16px 32px; box-shadow: 0 8px 0 #2f293d; text-align: center;
