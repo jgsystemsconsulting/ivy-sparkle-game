@@ -149,10 +149,13 @@ export interface WeaponSpec {
 export const LEVEL_NAMES: Readonly<Record<number, string>> = {
   1: 'Morning Meadow',
   2: 'Bouncy Park',
-  3: 'Sunset Gate (Boss!)',
+  3: 'Hammer Gate (Boss!)',
   4: 'Peach Dusk',
-  5: 'Starlight Lane',
+  5: 'Blaster Lane',
   6: 'Lavender King (Boss!)',
+  7: 'Rifle Ridge',
+  9: 'Confetti Skies (Boss!)',
+  11: 'Rainbow Peak',
 };
 
 export function levelNameForRound(round: number): string {
@@ -227,7 +230,7 @@ export const WEAPONS: Readonly<Record<WeaponId, WeaponSpec>> = {
     clipSize: 0,
     reloadDuration: 0,
     pellets: 0,
-    unlockRound: 2,
+    unlockRound: 3,
     pocketColor: '#fff0bf',
     accentColor: '#f5a623',
   },
@@ -247,7 +250,7 @@ export const WEAPONS: Readonly<Record<WeaponId, WeaponSpec>> = {
     clipSize: 8,
     reloadDuration: 0.8,
     pellets: 1,
-    unlockRound: 3,
+    unlockRound: 5,
     pocketColor: '#e2f9d6',
     accentColor: '#56c271',
   },
@@ -267,7 +270,7 @@ export const WEAPONS: Readonly<Record<WeaponId, WeaponSpec>> = {
     clipSize: 10,
     reloadDuration: 1.1,
     pellets: 1,
-    unlockRound: 4,
+    unlockRound: 7,
     pocketColor: '#ede0ff',
     accentColor: '#8d5cf6',
   },
@@ -287,7 +290,7 @@ export const WEAPONS: Readonly<Record<WeaponId, WeaponSpec>> = {
     clipSize: 5,
     reloadDuration: 0.95,
     pellets: 5,
-    unlockRound: 5,
+    unlockRound: 9,
     pocketColor: '#ffe3ec',
     accentColor: '#e64980',
   },
@@ -307,7 +310,7 @@ export const WEAPONS: Readonly<Record<WeaponId, WeaponSpec>> = {
     clipSize: 0,
     reloadDuration: 0,
     pellets: 1,
-    unlockRound: 6,
+    unlockRound: 11,
     pocketColor: '#fff4d6',
     accentColor: '#fab005',
   },
@@ -407,7 +410,7 @@ export const ZOMBIE_VARIANTS: Readonly<Record<ZombieVariant, ZombieVariantSpec>>
 };
 
 export const ZOMBIE_COMBAT = {
-  maxActive: 8,
+  maxActive: 12,
   windupTriggerX: 76,
   windupTriggerY: 60,
   windupDuration: 0.55,
@@ -420,8 +423,10 @@ export const ZOMBIE_COMBAT = {
   slamTriggerX: 210,
   slamWindupDuration: 0.85,
   slamRadius: 165,
-  speedPerRound: 3,
-  maxBonusSpeed: 35,
+  speedPerRound: 6,
+  maxBonusSpeed: 72,
+  hpPerRound: 0.15,
+  maxHpBonus: 3.0,
 } as const;
 
 export const BUBBLE_CFG = {
@@ -446,8 +451,8 @@ export const ROUND_CFG = {
   clearBannerDuration: 2.2,
   pageFlipDuration: 0.55,
   baseSpawnInterval: 1.2,
-  minSpawnInterval: 0.65,
-  spawnIntervalStep: 0.06,
+  minSpawnInterval: 0.45,
+  spawnIntervalStep: 0.08,
 } as const;
 
 export interface WeaponAmmoState {

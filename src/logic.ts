@@ -32,7 +32,13 @@ export function totalZombiesForRound(round: number): number {
   const safeRound = Math.max(1, Math.floor(round));
   if (safeRound === 1) return 4;
   if (safeRound === 2) return 8;
-  return 8 + (safeRound - 2) * 4;
+  return 8 + (safeRound - 2) * 5;
+}
+
+export function punchDamageForRound(round: number): number {
+  if (round >= 11) return 40;
+  if (round >= 6) return 30;
+  return ZOMBIE_COMBAT.punchDamage;
 }
 
 export function buildSpawnQueue(round: number, rng: RngFn = Math.random): ZombieVariant[] {
@@ -516,8 +522,8 @@ function addSparkleCharge(state: GameState, amount: number): void {
 
 export function spawnZombie(state: GameState, variant: ZombieVariant, side: -1 | 1, rng: RngFn = Math.random): ZombieState {
   const spec = ZOMBIE_VARIANTS[variant];
-  // Gently scale zombie HP as rounds advance (capped so rounds stay fun & punchy)
-  const hpMult = 1 + Math.min(0.8, Math.max(0, state.round - 1) * 0.08);
+  // Strong steady HP ramp as rounds advance (+15% per round, capped at 4x total HP)
+  const hpMult = 1 + Math.min(ZOMBIE_COMBAT.maxHpBonus, Math.max(0, state.round - 1) * ZOMBIE_COMBAT.hpPerRound);
   const scaledHp = Math.round(spec.hp * hpMult);
   const zombie: ZombieState = {
     id: nextEntityId(state),
@@ -573,7 +579,7 @@ function defeatZombie(state: GameState, index: number, knockDir: 1 | -1, rng: Rn
   if (z.variant === 'boss') {
     state.hitstopTimer = Math.max(state.hitstopTimer, 0.06);
     state.screenShake = Math.max(state.screenShake, 11);
-    if (state.weaponTier < 5) {
+    if (state.weaponTier < 6) {
       state.weaponTier += 1;
       spawnCallout(state, `TIER ★${state.weaponTier}!`, state.player.x, state.player.y - 142, '#f08c00', 'speech', 1.3);
     }
@@ -1201,7 +1207,7 @@ function damageOrBouncePlayer(state: GameState, z: ZombieState, rng: RngFn): voi
     pushEvent(state, { type: 'shield_block', x: p.x, y: p.y - 52 });
   } else if (p.invulnTimer <= 0) {
     state.stickerTracker.tookDamageThisRound = true;
-    p.hp = Math.max(0, p.hp - ZOMBIE_COMBAT.punchDamage);
+    p.hp = Math.max(0, p.hp - punchDamageForRound(state.round));
     p.invulnTimer = PLAYER_CFG.invulnDuration;
     const pushDir: 1 | -1 = p.x >= z.x ? 1 : -1;
     p.vx = pushDir * ZOMBIE_COMBAT.punchPlayerKnockback;

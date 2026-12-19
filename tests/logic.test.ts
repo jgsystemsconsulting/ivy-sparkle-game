@@ -3,6 +3,7 @@ import {
   buildSpawnQueue,
   createInitialState,
   isWeaponUnlocked,
+  punchDamageForRound,
   restartFromRoundOne,
   retryCurrentRound,
   selectWeapon,
@@ -28,12 +29,15 @@ function fixedRng(values: number[]): () => number {
 }
 
 describe('Ivy Sparkle game logic v2', () => {
-  it('computes round zombie counts accurately and spawns boss on every 3rd round', () => {
+  it('computes round zombie counts accurately (+5/round after R2) and spawns boss on every 3rd round', () => {
     expect(totalZombiesForRound(1)).toBe(4);
     expect(totalZombiesForRound(2)).toBe(8);
-    expect(totalZombiesForRound(3)).toBe(12);
-    expect(totalZombiesForRound(4)).toBe(16);
-    expect(totalZombiesForRound(6)).toBe(24);
+    expect(totalZombiesForRound(3)).toBe(13);
+    expect(totalZombiesForRound(4)).toBe(18);
+    expect(totalZombiesForRound(6)).toBe(28);
+    expect(punchDamageForRound(1)).toBe(20);
+    expect(punchDamageForRound(6)).toBe(30);
+    expect(punchDamageForRound(11)).toBe(40);
 
     const r1Queue = buildSpawnQueue(1, () => 0.1);
     expect(r1Queue.every((v) => v === 'walker')).toBe(true);
@@ -50,7 +54,7 @@ describe('Ivy Sparkle game logic v2', () => {
     expect(r4Queue).not.toContain('boss');
   });
 
-  it('caps simultaneous active zombies on screen at 8', () => {
+  it('caps simultaneous active zombies on screen at 12', () => {
     const state = createInitialState();
     startGame(state, () => 0.2);
     state.round = 4;
@@ -85,20 +89,25 @@ describe('Ivy Sparkle game logic v2', () => {
     expect(state.player.y).toBeLessThan(ARENA.groundY);
   });
 
-  it('unlocks weapons progressively as rounds advance (R1–R6)', () => {
+  it('unlocks weapons progressively every 2 levels (R1, R3, R5, R7, R9, R11) and scales zombie HP', () => {
     const state = createInitialState();
     startGame(state);
     expect(isWeaponUnlocked(1, 'axe')).toBe(true);
     expect(isWeaponUnlocked(1, 'knife')).toBe(true);
-    expect(isWeaponUnlocked(1, 'hammer')).toBe(false);
-    expect(isWeaponUnlocked(1, 'pistol')).toBe(false);
-    expect(weaponUnlockedOnRound(2)).toBe('hammer');
-    expect(weaponUnlockedOnRound(3)).toBe('pistol');
-    expect(weaponUnlockedOnRound(4)).toBe('rifle');
-    expect(weaponUnlockedOnRound(5)).toBe('confetti');
-    expect(weaponUnlockedOnRound(6)).toBe('boomerang');
+    expect(isWeaponUnlocked(2, 'hammer')).toBe(false);
+    expect(isWeaponUnlocked(3, 'hammer')).toBe(true);
+    expect(weaponUnlockedOnRound(3)).toBe('hammer');
+    expect(weaponUnlockedOnRound(5)).toBe('pistol');
+    expect(weaponUnlockedOnRound(7)).toBe('rifle');
+    expect(weaponUnlockedOnRound(9)).toBe('confetti');
+    expect(weaponUnlockedOnRound(11)).toBe('boomerang');
 
-    // Selecting locked weapon on R1 is ignored
+    const z1 = spawnZombie(state, 'walker', 1);
+    state.round = 5;
+    const z5 = spawnZombie(state, 'walker', 1);
+    expect(z5.maxHp).toBeGreaterThan(z1.maxHp);
+
+    // Selecting locked weapon on R5 is ignored
     selectWeapon(state, 'rifle');
     expect(state.player.activeWeapon).toBe('axe');
   });
@@ -106,7 +115,7 @@ describe('Ivy Sparkle game logic v2', () => {
   it('switches across all 7 weapons once unlocked and auto-reloads pistol in background', () => {
     const state = createInitialState();
     startGame(state);
-    state.round = 6;
+    state.round = 11;
     state.spawnQueue = ['walker'];
     state.spawnTimer = 999;
     state.player.facing = 1;
@@ -134,7 +143,7 @@ describe('Ivy Sparkle game logic v2', () => {
   it('throws Rainbow Boomerang out and back hitting zombies cleanly', () => {
     const state = createInitialState();
     startGame(state);
-    state.round = 6;
+    state.round = 11;
     state.spawnQueue = ['walker'];
     state.spawnTimer = 999;
     state.player.x = 300;
@@ -161,7 +170,7 @@ describe('Ivy Sparkle game logic v2', () => {
   it('cancels active melee swing when swapping weapons mid-swing', () => {
     const state = createInitialState();
     startGame(state);
-    state.round = 2;
+    state.round = 3;
     state.spawnQueue = ['walker'];
     state.spawnTimer = 999;
 
@@ -176,7 +185,7 @@ describe('Ivy Sparkle game logic v2', () => {
   it('lets rifle bolts pierce nearest 3 zombies first and scores +1 strictly per defeat', () => {
     const state = createInitialState();
     startGame(state);
-    state.round = 4;
+    state.round = 7;
     state.spawnQueue = [];
     state.player.x = 200;
     state.player.facing = 1;
@@ -326,7 +335,7 @@ describe('Ivy Sparkle game logic v2', () => {
   it('supports magnet pulling health bubbles, last chunky round_clear pickup, and page flip', () => {
     const state = createInitialState();
     startGame(state);
-    state.round = 2;
+    state.round = 4;
     state.spawnQueue = [];
     state.player.x = 400;
     state.player.hp = 40;
@@ -349,7 +358,7 @@ describe('Ivy Sparkle game logic v2', () => {
 
     stepGame(state, { ...emptyInput(), advance: true }, 0.02, () => 0.99);
     expect(state.mode).toBe('playing');
-    expect(state.round).toBe(3);
+    expect(state.round).toBe(5);
     expect(state.lastUnlockedWeapon).toBe('pistol');
     expect(state.player.activeWeapon).toBe('pistol');
     expect(state.pageFlipTimer).toBeGreaterThan(0);
